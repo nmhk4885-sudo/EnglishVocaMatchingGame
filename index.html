@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>단어 매칭 게임</title>
+    <!-- Tailwind CSS CDN 로드 --><script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 커스텀 스타일 및 폰트 설정 */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;700&display=swap');
+        
+        :root {
+            --card-width: 120px;
+            --card-height: 150px;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #e2e8f0; /* Slate 200 */
+        }
+
+        .card-container {
+            perspective: 1000px;
+            height: var(--card-height);
+            width: var(--card-width);
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            border-radius: 0.75rem; /* rounded-xl */
+            cursor: pointer;
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+            pointer-events: none; /* 플립된 카드는 다시 클릭 방지 */
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            text-align: center;
+            font-weight: 600;
+            /* font-size: 0.9rem; 이 줄을 제거하거나 주석 처리 */
+            line-height: 1.3;
+            word-break: break-word; /* 긴 단어 줄바꿈 */
+        }
+
+        .card-back {
+            background-color: #4f46e5; /* Indigo 600 */
+            color: white;
+            border: 3px solid #3730a3; /* Indigo 800 */
+            transform: rotateY(0deg);
+        }
+
+        .card-front {
+            background-color: white;
+            color: #1e293b; /* Slate 800 */
+            border: 1px solid #cbd5e1; /* Slate 300 */
+            transform: rotateY(180deg);
+            /* **여기서 폰트 크기 조절** */
+            font-size: clamp(0.7rem, 2vw, 1.2rem); /* 최소 0.7rem, 최대 1.2rem, 뷰포트 너비 2%에 따라 유동적 */
+        }
+
+        /* 반응형 디자인 */
+        @media (max-width: 640px) {
+            :root {
+                --card-width: 75px;
+                --card-height: 100px;
+            }
+            .card-face {
+                padding: 0.5rem;
+            }
+            .card-front {
+                font-size: clamp(0.6rem, 2.5vw, 0.9rem); /* 모바일에서는 더 작은 범위로 조정 */
+            }
+            .grid-cols-10 {
+                grid-template-columns: repeat(8, minmax(0, 1fr)); /* 모바일에서 8열로 축소 */
+            }
+        }
+        @media (min-width: 641px) and (max-width: 1024px) {
+            :root {
+                --card-width: 90px;
+                --card-height: 120px;
+            }
+        }
+        @media (min-width: 1025px) {
+             .grid-cols-10 {
+                grid-template-columns: repeat(10, minmax(0, 1fr));
+            }
+        }
+
+        /* 사라지는 애니메이션 */
+        .card.matched {
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+            opacity: 0;
+            transform: scale(0.1);
+        }
+
+        /* 메시지 박스 스타일 */
+        #message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1000;
+            padding: 2rem 3rem;
+            background-color: #10b981; /* Emerald 500 */
+            color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-align: center;
+            display: none;
+        }
+
+    </style>
+</head>
+<body>
+    <!-- 본문 내용은 동일합니다 --><div class="text-center mb-8">
+        <h1 class="text-4xl font-extrabold text-gray-800 tracking-tight mb-2">
+            고등 영단어 매칭 게임
+        </h1>
+        <p class="text-gray-500 text-lg">
+            총 20쌍의 단어와 뜻을 맞추어 카드를 모두 제거하세요.
+        </p>
+    </div>
+
+    <div id="game-board" class="grid grid-cols-10 gap-2 sm:gap-4 max-w-7xl mx-auto w-full p-4 bg-white shadow-lg rounded-2xl">
+        <!-- JavaScript가 여기에 카드들을 삽입합니다 --></div>
+
+    <div id="message-box"></div>
+
+    <script>
+        // JavaScript 로직은 동일합니다.
+        const vocabulary = [
+            { english: "arduous", korean: "힘든, 고된" },
+            { english: "ephemeral", korean: "덧없는, 수명이 짧은" },
+            { english: "ubiquitous", korean: "어디에나 있는, 편재하는" },
+            { english: "benevolent", korean: "자비로운, 인자한" },
+            { english: "cynical", korean: "냉소적인, 비꼬는" },
+            { english: "detrimental", korean: "해로운, 손해를 입히는" },
+            { english: "elucidate", korean: "설명하다, 해명하다" },
+            { english: "frugal", korean: "검소한, 절약하는" },
+            { english: "gregarious", korean: "사교적인, 무리 지어 사는" },
+            { english: "innocuous", korean: "무해한, 악의 없는" },
+            { english: "juxtapose", korean: "나란히 놓다, 병치하다" },
+            { english: "kudos", korean: "영광, 찬사, 명성" },
+            { english: "lament", korean: "한탄하다, 애통해하다" },
+            { english: "meticulous", korean: "꼼꼼한, 세심한" },
+            { english: "notorious", korean: "악명 높은, 소문난" },
+            { english: "ostensible", korean: "표면상의, 겉으로 보이는" },
+            { english: "pervasive", korean: "만연하는, 구석구석 스며드는" },
+            { english: "quell", korean: "진압하다, 가라앉히다" },
+            { english: "recalcitrant", korean: "저항하는, 다루기 힘든" },
+            { english: "surreptitious", korean: "은밀한, 몰래 하는" },
+        ];
+
+        let gameBoard = document.getElementById('game-board');
+        let messageBox = document.getElementById('message-box');
+        let cards = [];
+        let flippedCards = []; // 현재 뒤집힌 카드 두 개를 저장
+        let matchesFound = 0;
+        let isProcessing = false; // 카드 처리 중 클릭 방지 플래그
+
+        /**
+         * 배열을 섞는 Fisher-Yates 알고리즘
+         * @param {Array} array 섞을 배열
+         * @returns {Array} 섞인 배열
+         */
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        /**
+         * 게임 보드를 초기화하고 카드를 생성합니다.
+         */
+        function initializeGame() {
+            // 1. 카드 데이터 준비 (40장)
+            const cardData = [];
+            vocabulary.forEach((item, index) => {
+                const matchId = index;
+                // 영어 단어 카드
+                cardData.push({ id: crypto.randomUUID(), type: 'english', content: item.english, matchId: matchId });
+                // 한국어 뜻 카드
+                cardData.push({ id: crypto.randomUUID(), type: 'korean', content: item.korean, matchId: matchId });
+            });
+
+            // 2. 카드 섞기
+            const shuffledCards = shuffle(cardData);
+
+            // 3. HTML 카드 요소 생성 및 이벤트 리스너 추가
+            gameBoard.innerHTML = ''; // 기존 카드 제거
+            shuffledCards.forEach(data => {
+                const cardContainer = document.createElement('div');
+                cardContainer.className = 'card-container';
+                
+                const cardElement = document.createElement('div');
+                cardElement.className = 'card';
+                cardElement.dataset.id = data.id;
+                cardElement.dataset.matchId = data.matchId;
+
+                const cardBack = document.createElement('div');
+                cardBack.className = 'card-face card-back';
+                cardBack.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5 5.753 5 4.167 5.477 3 6.253v13C4.167 18.523 5.753 18 7.5 18s3.333.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.333.477 4.5 1.253v13C19.833 18.523 18.247 18 16.5 18s-3.333.477-4.5 1.253" />
+                                    </svg>`;
+
+                const cardFront = document.createElement('div');
+                cardFront.className = 'card-face card-front';
+                cardFront.textContent = data.content;
+
+                if (data.type === 'english') {
+                    cardFront.classList.add('font-serif', 'text-indigo-700'); // text-xl 제거
+                } else {
+                    cardFront.classList.add('text-gray-900');
+                }
+
+                cardElement.appendChild(cardBack);
+                cardElement.appendChild(cardFront);
+                cardContainer.appendChild(cardElement);
+
+                cardElement.addEventListener('click', handleCardClick);
+                gameBoard.appendChild(cardContainer);
+                cards.push(cardElement);
+            });
+            
+            // 상태 초기화
+            flippedCards = [];
+            matchesFound = 0;
+            isProcessing = false;
+        }
+
+        /**
+         * 메시지 박스를 표시하고 일정 시간 후 숨깁니다.
+         * @param {string} message 표시할 메시지
+         * @param {string} type 메시지 타입 ('match', 'win')
+         */
+        function showMessage(message, type = 'match') {
+            messageBox.textContent = message;
+            if (type === 'match') {
+                messageBox.className = 'bg-green-500 text-white';
+            } else if (type === 'win') {
+                messageBox.className = 'bg-yellow-500 text-gray-900';
+            }
+            messageBox.style.display = 'block';
+            
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 1000); // 1초 후 숨기기
+        }
+
+        /**
+         * 카드 클릭 이벤트 핸들러
+         * @param {Event} event 
+         */
+        function handleCardClick(event) {
+            const clickedCard = event.currentTarget;
+
+            if (isProcessing || clickedCard.classList.contains('flipped')) {
+                return;
+            }
+
+            // 1. 카드 뒤집기
+            clickedCard.classList.add('flipped');
+            flippedCards.push(clickedCard);
+
+            // 2. 첫 번째 카드만 뒤집힌 경우
+            if (flippedCards.length === 1) {
+                return;
+            }
+
+            // 3. 두 번째 카드까지 뒤집힌 경우 (매칭 확인)
+            isProcessing = true;
+            const [card1, card2] = flippedCards;
+
+            const matchId1 = card1.dataset.matchId;
+            const matchId2 = card2.dataset.matchId;
+
+            if (matchId1 === matchId2) {
+                // 매치 성공
+                matchesFound++;
+                
+                // 잠시 후 카드를 사라지게 합니다.
+                setTimeout(() => {
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    showMessage("매치 성공!", 'match');
+                    
+                    // 매칭 후 상태 초기화
+                    flippedCards = [];
+                    isProcessing = false;
+
+                    // 게임 종료 확인
+                    if (matchesFound === vocabulary.length) {
+                        setTimeout(checkGameEnd, 500);
+                    }
+                }, 700);
+
+            } else {
+                // 매치 실패
+                
+                // 잠시 후 카드를 다시 뒤집습니다.
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    
+                    // 상태 초기화
+                    flippedCards = [];
+                    isProcessing = false;
+                }, 1500);
+            }
+        }
+
+        /**
+         * 게임 종료 조건을 확인하고 처리합니다.
+         */
+        function checkGameEnd() {
+            if (matchesFound === vocabulary.length) {
+                // 모든 카드가 매치되었을 때
+                showMessage("축하합니다! 모든 단어를 완벽하게 매칭했습니다!", 'win');
+            }
+        }
+
+        // 페이지 로드 시 게임 초기화
+        window.onload = initializeGame;
+    </script>
+</body>
+</html>
